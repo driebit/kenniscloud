@@ -250,7 +250,6 @@ by the function `update_usergroup_hierarchy` in `kenniscloud_schema.erl`.
 -   Roadmap
 -   Roadmap step
 -   Step option
--   Project
 -   Organisation
 -   Day crowd event (is a Meetup)
 
@@ -259,36 +258,32 @@ by the function `update_usergroup_hierarchy` in `kenniscloud_schema.erl`.
 -   Knowledge group (=acl_collaboration_group)
 -   Meetup (=event)
 
-### KennisCloud specific predicates
+### KennisCloud datamodel
 
 ```mermaid
 graph LR
-    person -- "like/flag" --> likeobjects("person<br>article<br>event<br>reference<br>contribution<br>remark")
-    remark -- mention --> person
-    event -- hasregion --> region
-    collabgroup -- hasextra_faq --> faq
-    collabgroup -- hasextra_rsc --> any
-    collabgroup -- hasextra_doc --> document
-    collabgroup -- hasextra_img --> image
-    collabgroup -- hasregion --> region
-    person -- hasregion --> region
-    hasprojectsubjects("event<br>collabgroup<br>person") -- hasproject --> project
-    project -- hasprojectinitiator --> organisation
-    project -- hasprojectmanager --> person
-    contribution -- hasreference --> reference
-    contribution -- relation --> reference
-    collabgroup -- hasinitiator --> person
-    roadmap -- hasstep --> roadmap_step
-    roadmap -- resetorder --> roadmap_step
-    roadmap_step -- hasoption --> step_option
-    project -- hasexpertjournalist --> person
-    project -- hasexpertscientist --> person
-    contribution -- hascollabgroup --> collabgroup
+    acl_collaboration_group -->|has_subgroup| acl_collaboration_group
+    acl_collaboration_group -->|hascollabmember| person
+    acl_collaboration_group -->|hascollabmanager| person
+    acl_collaboration_group -->|hasinitiator| person
+    acl_collaboration_group -->|hasprojectinitiator| organisation
+    acl_collaboration_group -->|hasexpertjournalist| person
+    acl_collaboration_group -->|hasexpertscientist| person
+    acl_collaboration_group -->|hasextra_faq| frequently_asked_question
+    acl_collaboration_group -->|hasextra_rsc| reference
+    acl_collaboration_group -->|hasextra_doc| document
+    acl_collaboration_group -->|hasextra_img| image
+    acl_collaboration_group -->|hasregion| region
+    event -->|hasregion| region
+    person -->|hasregion| region
+    person -->|rsvp| event
+
+    roadmap -->|hasstep| roadmap_step
+    roadmap -->|resetorder| roadmap_step
+    roadmap_step -->|hasoption| step_option
+
+    style acl_collaboration_group fill:#00B3F5,stroke:#333,stroke-width:2px
 ```
-
-### Zotonic predicates with specific use in KennisCloud
-
--   Meetup attendance through the Zotonic `rsvp` predicate from members to events.
 
 ### Data relations kept outside of Zotonic resources
 
@@ -313,48 +308,41 @@ The table is managed from the `m_crowdparticipant` model inside the
 
 ### Model of contributions
 
-#### Conversations (former category of contributions)
+Contributions can link to background references with `hasreference`. The contribution page reads `about` for its main reference. The tip workflow uses `relation` and assigns an author to the new reference. Remarks use `about` for the resource or remark they respond to, and can link to references from within the discussion. [Contribution page](priv/templates/page.contribution.tpl) · [References](src/support/kenniscloud_reference.erl) · [Tips](src/models/m_tips.erl) · [Remarks](src/models/m_remarks.erl)
 
 ```mermaid
-graph LR;
-    conversation -- hasreference --> reference;
-    conversation -- author --> person;
-    conversation -- hasdocument --> document;
+graph LR
+    contribution -->|author| person
+    contribution -->|about| reference
+    contribution -->|hasreference| reference
+    contribution -->|relation| reference
+    contribution -->|hasdocument| document
+    contribution -->|subject| keyword
+    reference -->|author| person
+    reference -->|depiction| media
+    remark -->|about| contribution
+    remark -->|about| reference
+    remark -->|about| remark
+    remark -->|mention| person
+    remark -->|depiction| image
 
-    reference -- author --> person;
+    person -->|like| target_person["person"]
+    person -->|like| article
+    person -->|like| event
+    person -->|like| reference
+    person -->|like| contribution
+    person -->|like| remark
+    person -->|flag| target_person
+    person -->|flag| article
+    person -->|flag| event
+    person -->|flag| reference
+    person -->|flag| contribution
+    person -->|flag| remark
 
-    remark -- about --> conversation{conversation};
-
-    remark -- about --> remark;
+    style contribution fill:#00B3F5,stroke:#333,stroke-width:2px
 ```
 
-#### References
-
-```mermaid
-graph LR;
-    remark -- about --> reference{reference};
-
-    remark -- about --> remark;
-
-    reference -- author --> person;
-```
-
-#### Contributions model
-
-References can't be created by themselves; they are part of contributions (former conversations)
-
-```mermaid
-graph LR;
-    contribution -- author --> person;
-
-    contribution -- about --> reference;
-
-    reference -- depiction --> media;
-
-    remark -- about --> contribution{contribution};
-
-    remark -- about --> remark;
-```
+The `like` and `flag` edges show the target categories in the predicate declarations. The two `person` nodes distinguish the actor from the person being liked or flagged. The schema declares `about` between text resources. The remarks API accepts a resource ID as its target, and the graph shows the contribution and reference discussion flows. [Predicate declarations](src/support/kenniscloud_schema.erl#L1272) · [Remarks model](src/models/m_remarks.erl)
 
 ## User rights (authorisation)
 
